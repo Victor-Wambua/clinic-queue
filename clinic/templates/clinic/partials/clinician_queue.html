@@ -1,0 +1,36 @@
+{% if rows %}
+  <ol class="tickets compact">
+    {% for row in rows %}
+      <li class="ticket-row prio-{{ row.ticket.priority }}">
+        <span class="pos">{{ row.position }}</span>
+        <span class="code">{{ row.ticket.code }}</span>
+        <span class="who">
+          <strong>{{ row.ticket.patient_name }}</strong>
+          <span class="muted">waited {{ row.waited }} min{% if row.ticket.is_return %} · return{% endif %}</span>
+        </span>
+        <span class="chips">
+          <span class="chip chip-{{ row.ticket.priority }}">{{ row.ticket.priority|capfirst }}</span>
+          {% if row.bumped %}<span class="chip chip-bumped"
+                                   title="Routine, waited over {{ starvation_minutes }} min">Waited long</span>{% endif %}
+        </span>
+      </li>
+    {% endfor %}
+  </ol>
+{% else %}
+  <p class="empty">Nobody is waiting for {{ room.service_line.name|lower }}.</p>
+{% endif %}
+{% if skipped %}
+  <div class="skipped">
+    <h3>Skipped, can still rejoin</h3>
+    <ul class="plain-list">
+      {% for s in skipped %}
+        <li class="skipped-row">
+          <span class="code">{{ s.ticket.code }}</span>
+          <span class="who">{{ s.ticket.patient_name }} <span class="muted">· {{ s.grace_min }} min left</span></span>
+        </li>
+      {% endfor %}
+    </ul>
+    <p class="muted">Reception puts them back in the queue when they arrive.</p>
+  </div>
+{% endif %}
+<p class="updated">Updated {{ now|time:"H:i:s" }}</p>

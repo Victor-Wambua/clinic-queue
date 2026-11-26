@@ -1,0 +1,127 @@
+{% extends "clinic/base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+  <div class="section-head">
+    <h1>{% if is_today %}Today{% else %}{{ day|date:"l" }}{% endif %}, {{ day|date:"j F Y" }}</h1>
+    <div class="date-nav">
+      <a class="btn btn-ghost" href="?date={{ prev_day|date:'Y-m-d' }}">Previous day</a>
+      {% if next_day %}<a class="btn btn-ghost"
+                          href="?date={{ next_day|date:'Y-m-d' }}">Next day</a>{% endif %}
+      <a class="btn" href="{% url 'export_csv' %}?date={{ day|date:'Y-m-d' }}">Export CSV</a>
+    </div>
+  </div>
+  <section class="kpis" aria-label="Key figures">
+    <div class="kpi">
+      <p class="kpi-label">Patients seen</p>
+      <p class="kpi-value">{{ s.seen }}</p>
+      <p class="kpi-note">of {{ s.checked_in }} checked in{% if s.still_open %} · {{ s.still_open }} still in the building{% endif %}</p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">Median wait</p>
+      <p class="kpi-value">{{ median_wait }}</p>
+      <p class="kpi-note">longest {{ longest_wait }}</p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">Median consultation</p>
+      <p class="kpi-value">{{ median_service }}</p>
+      <p class="kpi-note">start to finish</p>
+    </div>
+    <div class="kpi">
+      <p class="kpi-label">No-show rate</p>
+      <p class="kpi-value">{{ no_show_pct }}</p>
+      <p class="kpi-note">{{ s.no_shows }} no-show{{ s.no_shows|pluralize }} · {{ s.cancelled }} cancelled</p>
+    </div>
+  </section>
+  <section class="card" aria-labelledby="hours-h">
+    <h2 id="hours-h">Busiest hours</h2>
+    <p class="muted">Check-ins per hour. Busiest: {{ peak_label }}.</p>
+    <svg class="chart"
+         viewBox="0 0 {{ chart.width }} {{ chart.height }}"
+         role="img"
+         aria-labelledby="chart-title chart-desc">
+      <title id="chart-title">Check-ins per hour</title>
+      <desc id="chart-desc">{{ chart_summary }}</desc>
+      {% for t in chart.ticks %}
+        <line class="grid" x1="{{ chart.left }}" x2="{{ chart.right }}" y1="{{ t.y }}" y2="{{ t.y }}" />
+        <text class="axis" x="{{ chart.left|add:'-6' }}" y="{{ t.y|add:'4' }}" text-anchor="end">{{ t.v }}</text>
+      {% endfor %}
+      {% for b in chart.bars %}
+        <rect class="bar{% if b.peak %} bar-peak{% endif %}" x="{{ b.x }}" y="{{ b.y }}" width="{{ b.w }}" height="{{ b.h }}" rx="3">
+        <title>{{ b.hour }}:00, {{ b.n }} check-in{{ b.n|pluralize }}</title>
+        </rect>
+        <text class="axis" x="{{ b.label_x }}" y="{{ chart.label_y }}" text-anchor="middle">{{ b.hour }}</text>
+      {% endfor %}
+    </svg>
+  </section>
+  <section class="card" aria-labelledby="lines-h">
+    <h2 id="lines-h">By service</h2>
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Service</th>
+            <th scope="col" class="num">Seen</th>
+            <th scope="col" class="num">Median wait</th>
+            <th scope="col" class="num">Median consultation</th>
+            <th scope="col" class="num">No-shows</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for ls in s.by_line %}
+            <tr>
+              <th scope="row">{{ ls.line.name }}</th>
+              <td class="num">{{ ls.seen }}</td>
+              <td class="num">
+                {% if ls.median_wait is not None %}{{ ls.median_wait|floatformat:0 }} min{% else %}n/a{% endif %}
+              </td>
+              <td class="num">
+                {% if ls.median_service is not None %}{{ ls.median_service|floatformat:0 }} min{% else %}n/a{% endif %}
+              </td>
+              <td class="num">{{ ls.no_shows }}</td>
+            </tr>
+          {% empty %}
+            <tr>
+              <td colspan="5" class="empty">No tickets on this day.</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">
+      Priority mix:
+      {% for key, n in s.by_priority.items %}{{ key|capfirst }} {{ n }}{% if not forloop.last %} · {% endif %}{% empty %}none{% endfor %}
+      {% if s.bumped_calls %}
+        · The anti-starvation rule changed who was called next {{ s.bumped_calls }} time{{ s.bumped_calls|pluralize }}.
+      {% endif %}
+    </p>
+  </section>
+  <section class="card" aria-labelledby="recent-h">
+    <h2 id="recent-h">Latest tickets and audit trail</h2>
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Ticket</th>
+            <th scope="col">Priority</th>
+            <th scope="col">Status</th>
+            <th scope="col">Checked in</th>
+            <th scope="col"><span class="sr-only">Audit</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in recent %}
+            <tr>
+              <th scope="row" class="code">{{ t.code }}</th>
+              <td>{{ t.priority|capfirst }}</td>
+              <td>{{ t.get_status_display }}</td>
+              <td>{{ t.arrived_at|time:"H:i" }}</td>
+              <td>
+                <a href="{% url 'ticket_audit' t.pk %}">History</a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+{% endblock %}

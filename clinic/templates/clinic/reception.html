@@ -1,0 +1,85 @@
+{% extends "clinic/base.html" %}
+{% block title %}Reception{% endblock %}
+{% block messages %}{% endblock %}
+{% block content %}
+  <div class="split">
+    <section class="panel" aria-labelledby="checkin-h">
+      <h1 id="checkin-h">Check in a patient</h1>
+      <form method="post" action="{% url 'check_in' %}" novalidate>
+        {% csrf_token %}
+        {% if form.errors %}
+          <p class="message message-error" role="alert">Please fix the highlighted fields.</p>
+        {% endif %}
+        <fieldset class="choice">
+          <legend>Service</legend>
+          <div class="tiles">
+            {% for radio in form.service_line %}
+              <label class="tile">
+                {{ radio.tag }}
+                <span class="tile-body">
+                  <span class="tile-prefix">{{ radio.data.value.instance.prefix }}</span>
+                  <span class="tile-name">{{ radio.data.value.instance.name }}</span>
+                </span>
+              </label>
+            {% endfor %}
+          </div>
+          {% for error in form.service_line.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </fieldset>
+        <fieldset class="choice">
+          <legend>Priority</legend>
+          <div class="segments">
+            {% for radio in form.priority %}
+              <label class="segment segment-{{ radio.data.value }}">
+                {{ radio.tag }}
+                <span>{{ radio.choice_label }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <div class="field">
+          <label for="{{ form.patient_name.id_for_label }}">Patient name</label>
+          <input id="{{ form.patient_name.id_for_label }}"
+                 name="patient_name"
+                 type="text"
+                 maxlength="120"
+                 autocomplete="off"
+                 value="{{ form.patient_name.value|default:'' }}"
+                 required
+                 {% if form.patient_name.errors %}aria-invalid="true" aria-describedby="name-err"{% endif %}>
+          {% for error in form.patient_name.errors %}<p id="name-err"
+                                                        class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="field">
+          <label for="{{ form.phone.id_for_label }}">Phone for SMS updates <span class="optional">optional</span></label>
+          <input id="{{ form.phone.id_for_label }}"
+                 name="phone"
+                 type="tel"
+                 inputmode="tel"
+                 autocomplete="off"
+                 placeholder="0700 000 000"
+                 value="{{ form.phone.value|default:'' }}"
+                 {% if form.phone.errors %}aria-invalid="true" aria-describedby="phone-err"{% endif %}>
+          {% for error in form.phone.errors %}<p id="phone-err"
+                                                 class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+        <label class="check">
+          <input type="checkbox"
+                 name="is_return"
+                 {% if form.is_return.value %}checked{% endif %}>
+          <span>Return visit</span>
+        </label>
+        <button class="btn btn-primary btn-block btn-lg" type="submit">Issue ticket</button>
+      </form>
+    </section>
+    <section aria-labelledby="queue-h">
+      <div class="section-head">
+        <h2 id="queue-h">Waiting now</h2>
+        <a class="btn btn-ghost" href="{% url 'appointments' %}">Book an appointment</a>
+      </div>
+      <div id="queue"
+           hx-get="{% url 'reception_queue' %}"
+           hx-trigger="every 10s"
+           hx-swap="innerHTML">{% include "clinic/partials/reception_queue.html" %}</div>
+    </section>
+  </div>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "clinic/base.html" %}
+{% block title %}Audit {{ ticket.code }}{% endblock %}
+{% block content %}
+  <div class="section-head">
+    <h1>
+      Ticket <span class="code">{{ ticket.code }}</span> history
+    </h1>
+    <a class="btn btn-ghost"
+       href="{% url 'dashboard' %}?date={{ ticket.visit_date|date:'Y-m-d' }}">Back to dashboard</a>
+  </div>
+  <div class="card">
+    <p class="muted">
+      {{ ticket.service_line.name }} · {{ ticket.priority|capfirst }} · now {{ ticket.get_status_display|lower }}. Every change is recorded with who made it and when. Entries cannot be edited or deleted.
+    </p>
+    <div class="table-wrap">
+      <table class="data">
+        <thead>
+          <tr>
+            <th scope="col">Time</th>
+            <th scope="col">Action</th>
+            <th scope="col">Change</th>
+            <th scope="col">By</th>
+            <th scope="col">Note</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in events %}
+            <tr>
+              <td>{{ row.at|time:"H:i:s" }}</td>
+              <td>{{ row.event.action }}</td>
+              <td>
+                {% if row.event.from_status %}{{ row.event.from_status }} → {% endif %}{{ row.event.to_status }}
+              </td>
+              <td>{{ row.event.actor.get_username|default:"system" }}</td>
+              <td>{{ row.event.detail }}</td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+{% endblock %}

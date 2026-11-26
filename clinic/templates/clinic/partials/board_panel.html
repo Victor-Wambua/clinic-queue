@@ -1,0 +1,48 @@
+<section class="serving" aria-labelledby="serving-h">
+  <h1 id="serving-h" class="board-h">Now serving</h1>
+  <ul class="rooms-grid">
+    {% for item in serving %}
+      <li class="room-card {% if item.ticket %}{% if item.calling %}is-calling{% else %}is-busy{% endif %}{% elif not item.room.is_open %}is-closed{% endif %}">
+        <p class="room-name">{{ item.room.name }}</p>
+        {% if item.ticket %}
+          <p class="room-code">
+            <span class="sr-only">Ticket</span>{{ item.ticket.code }}
+          </p>
+          <p class="room-state">{% if item.calling %}Please proceed to {{ item.room.name }}{% else %}In consultation{% endif %}</p>
+        {% elif item.room.is_open %}
+          <p class="room-code room-code-idle" aria-hidden="true">—</p>
+          <p class="room-state">Ready</p>
+        {% else %}
+          <p class="room-code room-code-idle" aria-hidden="true">—</p>
+          <p class="room-state">Room closed</p>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+<section class="waiting" aria-labelledby="waiting-h">
+  <h2 id="waiting-h" class="board-h">Waiting</h2>
+  <ul class="lines-grid">
+    {% for block in lines %}
+      <li class="line-card">
+        <div class="line-top">
+          <p class="line-name">{{ block.line.name }}</p>
+          <p class="line-count">{{ block.waiting }} waiting</p>
+        </div>
+        <p class="line-next-label">Next up</p>
+        {% if block.next_up %}
+          <ul class="next-codes">
+            {% for code in block.next_up %}<li>{{ code }}</li>{% endfor %}
+          </ul>
+        {% else %}
+          <p class="line-none">No one waiting</p>
+        {% endif %}
+        <p class="line-wait">
+          <span class="line-wait-label">Wait for new arrivals</span>
+          <span class="line-wait-value">{{ block.estimate }}</span>
+        </p>
+      </li>
+    {% endfor %}
+  </ul>
+</section>
+<p class="board-updated">Updated {{ now|time:"H:i:s" }}</p>

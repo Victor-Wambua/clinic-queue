@@ -1,0 +1,91 @@
+{% extends "clinic/base.html" %}
+{% block title %}Appointments{% endblock %}
+{% block content %}
+  <div class="split">
+    <section class="panel" aria-labelledby="book-h">
+      <h1 id="book-h">Book an appointment</h1>
+      <form method="get"
+            action="{% url 'appointments' %}"
+            class="picker"
+            hx-get="{% url 'slot_picker' %}"
+            hx-target="#slots"
+            hx-trigger="change"
+            hx-swap="innerHTML">
+        <div class="field">
+          <label for="pick-line">Service</label>
+          <select id="pick-line" name="service_line">
+            {% for l in lines %}
+              <option value="{{ l.pk }}" {% if l.pk == line.pk %}selected{% endif %}>{{ l.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label for="pick-date">Date</label>
+          <input id="pick-date" name="date" type="date" value="{{ day|date:'Y-m-d' }}">
+        </div>
+        <noscript>
+          <button class="btn" type="submit">Show slots</button>
+        </noscript>
+      </form>
+      <form method="post" action="{% url 'appointment_book' %}" novalidate>
+        {% csrf_token %}
+        {% if form.errors %}<p class="message message-error"
+                               role="alert">Choose a time and enter the patient's name.</p>{% endif %}
+        <div id="slots">{% include "clinic/partials/slot_picker.html" %}</div>
+        <div class="field">
+          <label for="id_patient_name">Patient name</label>
+          <input id="id_patient_name"
+                 name="patient_name"
+                 type="text"
+                 maxlength="120"
+                 autocomplete="off"
+                 value="{{ form.patient_name.value|default:'' }}"
+                 required>
+        </div>
+        <div class="field">
+          <label for="id_phone">Phone <span class="optional">optional</span></label>
+          <input id="id_phone"
+                 name="phone"
+                 type="tel"
+                 inputmode="tel"
+                 placeholder="0700 000 000"
+                 value="{{ form.phone.value|default:'' }}">
+          {% for error in form.phone.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+        <button class="btn btn-primary btn-block btn-lg" type="submit">Book appointment</button>
+      </form>
+    </section>
+    <section aria-labelledby="day-h">
+      <div class="section-head">
+        <h2 id="day-h">Booked on {{ day|date:"l j F" }}</h2>
+        <a class="btn btn-ghost" href="{% url 'reception' %}">Back to the queue</a>
+      </div>
+      <div class="card">
+        {% if appointments %}
+          <ul class="plain-list">
+            {% for a in appointments %}
+              <li class="expected-row">
+                <span class="time">{{ a.slot.start_time|time:"H:i" }}</span>
+                <span class="who">
+                  <strong>{{ a.patient_name }}</strong>
+                  <span class="muted">{{ a.slot.service_line.name }}</span>
+                </span>
+                <span class="chip chip-state-{{ a.state }}">{{ a.get_state_display }}</span>
+                {% if a.state == "booked" %}
+                  <form method="post"
+                        action="{% url 'appointment_cancel' a.pk %}"
+                        class="inline-form">
+                    {% csrf_token %}
+                    <button class="btn btn-small btn-danger-quiet" type="submit">Cancel</button>
+                  </form>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="empty">No appointments booked for this day.</p>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+{% endblock %}

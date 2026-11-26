@@ -1,0 +1,66 @@
+{% load static clinic_extras %}
+<!DOCTYPE html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta name="htmx-config"
+          content='{"allowEval": false, "includeIndicatorStyles": false, "historyCacheSize": 0}'>
+    <title>{% block title %}ClinicQueue{% endblock %} · ClinicQueue</title>
+    <link rel="icon"
+          href="{% static 'clinic/favicon.svg' %}"
+          type="image/svg+xml">
+    <link rel="stylesheet" href="{% static 'clinic/app.css' %}">
+    <script src="{% static 'clinic/htmx.min.js' %}" defer></script>
+    <script src="{% static 'clinic/app.js' %}" defer></script>
+  </head>
+  <body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="topbar">
+      <a class="brand" href="{% url 'home' %}">
+        {% logo 32 %}
+        <span class="brand-text">ClinicQueue<small>{{ clinic_name }}</small></span>
+      </a>
+      {% if user.is_authenticated %}
+        <nav class="nav" aria-label="Main">
+          {% if can_reception %}
+            <a href="{% url 'reception' %}"
+               {% if nav == 'reception' %}aria-current="page"{% endif %}>Reception</a>
+            <a href="{% url 'appointments' %}"
+               {% if nav == 'appointments' %}aria-current="page"{% endif %}>Appointments</a>
+          {% endif %}
+          {% if can_clinician %}
+            <a href="{% url 'clinician' %}"
+               {% if nav == 'clinician' %}aria-current="page"{% endif %}>Clinician</a>
+          {% endif %}
+          {% if can_admin %}
+            <a href="{% url 'dashboard' %}"
+               {% if nav == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
+          {% endif %}
+          <a href="{% url 'board' %}" target="_blank" rel="noopener">Display board</a>
+        </nav>
+        <form class="signout" method="post" action="{% url 'logout' %}">
+          {% csrf_token %}
+          <span class="who">{{ user.get_username }}</span>
+          <button class="btn btn-quiet" type="submit">Sign out</button>
+        </form>
+      {% endif %}
+    </header>
+    <div id="conn-banner" class="conn-banner" role="alert" hidden>
+      Connection problem. Screens keep their last data and will retry automatically.
+    </div>
+    <main id="main" class="page">
+      {% block messages %}
+        {% include "clinic/partials/messages.html" %}
+      {% endblock messages %}
+      {% block content %}
+      {% endblock content %}
+    </main>
+    {% if demo_mode %}
+      <footer class="demo-foot">
+        Portfolio build. All patients, phone numbers and figures on screen are synthetic sample data.
+      </footer>
+    {% endif %}
+  </body>
+</html>

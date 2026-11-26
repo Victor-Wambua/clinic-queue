@@ -1,0 +1,32 @@
+<fieldset class="choice">
+  <legend>Time on {{ day|date:"D j M" }} ({{ line.name }})</legend>
+  {% if availability %}
+    <div class="slots">
+      {% for a in availability %}
+        <label class="slot">
+          <input type="radio"
+                 name="slot"
+                 value="{{ a.slot.pk }}"
+                 required
+                 {% if a.free == 0 or a.past %}disabled{% endif %}>
+          <span class="slot-body">
+            <span class="slot-time">{{ a.slot.start_time|time:"H:i" }}</span>
+            <span class="slot-free">
+              {% if a.past %}
+                Passed
+              {% elif a.free == 0 %}
+                Full
+              {% else %}
+                {{ a.free }} free
+              {% endif %}
+            </span>
+          </span>
+        </label>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty">No slots run for this service on this weekday.</p>
+  {% endif %}
+</fieldset>
+<input type="hidden" name="service_line" value="{{ line.pk }}">
+<input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">

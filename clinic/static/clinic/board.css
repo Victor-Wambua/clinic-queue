@@ -1,0 +1,89 @@
+/* Waiting-room display board. Always dark, very large type, high contrast (AAA on body text). */
+
+:root {
+  --bg: #07161a;
+  --panel: #0e2a30;
+  --panel-2: #123740;
+  --ink: #f4fbf9;
+  --muted: #a9c7c3;
+  --line: #214a52;
+  --go: #62f0cb;
+  --go-ink: #04231d;
+  --amber: #ffc15a;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink); font: 400 clamp(1rem, 1.5vw, 1.5rem)/1.4 var(--font);
+  min-height: 100vh; display: flex; flex-direction: column; padding: clamp(16px, 2.2vw, 40px); gap: clamp(12px, 1.6vw, 28px);
+}
+p, ul, h1, h2 { margin: 0; padding: 0; }
+ul { list-style: none; }
+.sr-only {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
+  overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+[hidden] { display: none !important; }
+
+.board-head { display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.board-brand { display: flex; align-items: center; gap: 16px; }
+.logo { color: var(--go); }
+.board-title { font-size: clamp(1.4rem, 2.6vw, 2.6rem); font-weight: 800; letter-spacing: -0.01em; }
+.board-sub { color: var(--muted); font-size: clamp(1rem, 1.6vw, 1.6rem); }
+.board-offline { background: var(--amber); color: #2b1a00; padding: 8px 20px; border-radius: 999px; font-weight: 800; }
+
+#board { flex: 1; display: grid; gap: clamp(16px, 2vw, 36px); align-content: start; }
+@media (min-width: 1100px) {
+  #board { grid-template-columns: 1.35fr 1fr; }
+}
+
+.board-h { font-size: clamp(1.1rem, 1.8vw, 1.8rem); text-transform: uppercase; letter-spacing: 0.14em; color: var(--muted); margin-bottom: clamp(10px, 1.2vw, 20px); font-weight: 700; }
+
+.rooms-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: clamp(12px, 1.4vw, 24px); }
+@media (min-width: 1100px) { .rooms-grid { grid-template-columns: repeat(2, 1fr); } }
+.room-card {
+  background: var(--panel); border: 3px solid var(--line); border-radius: 24px;
+  padding: clamp(16px, 2vw, 32px); text-align: center; display: grid; gap: 4px; align-content: center; min-height: 11rem;
+}
+.room-name { font-size: clamp(1.3rem, 2.2vw, 2.2rem); font-weight: 700; color: var(--muted); }
+.room-code { white-space: nowrap; font: 800 clamp(3rem, 4.6vw, 6rem)/1 var(--mono); letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
+.room-code-idle { color: var(--line); }
+.room-state { text-wrap: balance; font-size: clamp(1.1rem, 1.9vw, 1.9rem); font-weight: 700; color: var(--muted); min-height: 2.6em; display: grid; align-content: start; }
+
+.room-card.is-calling { background: var(--go); border-color: var(--go); color: var(--go-ink); animation: call-pulse 1.6s ease-in-out infinite; }
+.room-card.is-calling .room-name, .room-card.is-calling .room-state { color: var(--go-ink); }
+.room-card.is-busy { border-color: var(--go); }
+.room-card.is-busy .room-code { color: var(--go); }
+.room-card.is-closed { opacity: 0.65; }
+
+@keyframes call-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(98 240 203 / 55%); }
+  50% { box-shadow: 0 0 0 20px rgb(98 240 203 / 0%); }
+}
+
+.lines-grid { display: grid; gap: clamp(12px, 1.4vw, 24px); }
+.line-card { background: var(--panel); border: 3px solid var(--line); border-radius: 24px; padding: clamp(16px, 1.8vw, 28px); display: grid; gap: 10px; }
+.line-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.line-name { font-size: clamp(1.4rem, 2.2vw, 2.2rem); font-weight: 800; }
+.line-count { color: var(--muted); font-size: clamp(1rem, 1.6vw, 1.6rem); font-weight: 700; }
+.line-next-label { color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; font-size: clamp(0.85rem, 1.2vw, 1.2rem); font-weight: 700; }
+.next-codes { display: flex; flex-wrap: wrap; gap: 10px; }
+.next-codes li {
+  font: 800 clamp(1.4rem, 2.3vw, 2.6rem)/1 var(--mono); padding: 6px 14px; background: var(--panel-2); border-radius: 14px; font-variant-numeric: tabular-nums;
+}
+.next-codes li:first-child { background: var(--ink); color: var(--bg); }
+.line-none { color: var(--muted); font-size: clamp(1.2rem, 2vw, 2rem); }
+.line-wait { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; border-top: 2px solid var(--line); padding-top: 10px; }
+.line-wait-label { color: var(--muted); font-weight: 700; }
+.line-wait-value { font-size: clamp(1.4rem, 2.4vw, 2.4rem); font-weight: 800; color: var(--amber); }
+
+.board-updated { color: var(--muted); font-size: 0.9rem; grid-column: 1 / -1; text-align: right; }
+.board-foot { color: var(--muted); font-size: clamp(0.85rem, 1.1vw, 1.1rem); text-align: center; }
+
+@media (prefers-reduced-motion: reduce) {
+  .room-card.is-calling { animation: none; }
+}

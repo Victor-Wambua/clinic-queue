@@ -1,0 +1,43 @@
+{% extends "clinic/base.html" %}
+{% load clinic_extras %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+  <section class="panel narrow login">
+    <h1>Staff sign in</h1>
+    <p class="muted">Reception, clinicians and administrators sign in here. The waiting-room board needs no login.</p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.errors %}<p class="message message-error"
+                             role="alert">Wrong username or password.</p>{% endif %}
+      <div class="field">
+        <label for="id_username">Username</label>
+        <input id="id_username"
+               name="username"
+               type="text"
+               autocomplete="username"
+               autofocus
+               required>
+      </div>
+      <div class="field">
+        <label for="id_password">Password</label>
+        <input id="id_password"
+               name="password"
+               type="password"
+               autocomplete="current-password"
+               required>
+      </div>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button class="btn btn-primary btn-block" type="submit">Sign in</button>
+    </form>
+    {% if demo_mode %}
+      <p class="hint">
+        Demo data only: after <code>manage.py seed_demo</code> the accounts are
+        <code>reception</code>, <code>clinician</code> and <code>admin</code>, each with the password
+        <code>clinic-demo</code>.
+      </p>
+    {% endif %}
+    <p>
+      <a href="{% url 'board' %}">Open the waiting-room display board</a>
+    </p>
+  </section>
+{% endblock %}

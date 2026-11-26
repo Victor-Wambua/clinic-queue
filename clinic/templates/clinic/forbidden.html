@@ -1,0 +1,14 @@
+{% extends "clinic/base.html" %}
+{% block title %}Not allowed{% endblock %}
+{% block content %}
+  <section class="panel narrow">
+    <h1>You do not have access to this screen</h1>
+    <p>
+      Your account is signed in as <strong>{{ user.get_username }}</strong>, but this screen needs the
+      <strong>{{ needed|join:" or " }}</strong> role. Ask an administrator if you think that is wrong.
+    </p>
+    <p>
+      <a class="btn" href="{% url 'home' %}">Go to my home screen</a>
+    </p>
+  </section>
+{% endblock %}

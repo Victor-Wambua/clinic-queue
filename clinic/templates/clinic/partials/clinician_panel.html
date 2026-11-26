@@ -1,0 +1,127 @@
+{% include "clinic/partials/messages.html" %}
+<div class="console">
+  <section class="current card" aria-labelledby="current-h">
+    <header class="line-head">
+      <h2 id="current-h">{{ room.name }} · {{ room.service_line.name }}</h2>
+      <form method="post"
+            action="{% url 'room_toggle' room.pk %}"
+            hx-post="{% url 'room_toggle' room.pk %}"
+            hx-target="#panel"
+            hx-swap="innerHTML"
+            class="inline-form">
+        {% csrf_token %}
+        <button class="btn btn-small"
+                type="submit">{% if room.is_open %}Close room{% else %}Open room{% endif %}</button>
+      </form>
+    </header>
+    {% if current %}
+      <div class="now prio-{{ current.priority }}">
+        <p class="now-label">{% if current.status == "called" %}Called, waiting for patient{% else %}In consultation{% endif %}</p>
+        <p class="now-code">{{ current.code }}</p>
+        <p class="now-name">{{ current.patient_name }}</p>
+        <p class="chips">
+          <span class="chip chip-{{ current.priority }}">{{ current.priority|capfirst }}</span>
+          {% if current.is_return %}<span class="chip chip-room">Return visit</span>{% endif %}
+          {% if current.is_late %}<span class="chip chip-urgent">Late booking</span>{% endif %}
+          <span class="muted">Waited {{ current_waited }} min in total{% if current.recall_count %} · recalled {{ current.recall_count }}×{% endif %}</span>
+        </p>
+      </div>
+      <div class="action-grid">
+        {% if current.status == "called" %}
+          <form method="post"
+                action="{% url 'ticket_start' current.pk %}"
+                hx-post="{% url 'ticket_start' current.pk %}"
+                hx-target="#panel"
+                hx-swap="innerHTML">
+            {% csrf_token %}
+            <button class="btn btn-primary btn-xl btn-block" type="submit">Start consultation</button>
+          </form>
+          <form method="post"
+                action="{% url 'ticket_recall' current.pk %}"
+                hx-post="{% url 'ticket_recall' current.pk %}"
+                hx-target="#panel"
+                hx-swap="innerHTML">
+            {% csrf_token %}
+            <button class="btn btn-lg btn-block" type="submit">Recall</button>
+          </form>
+          <form method="post"
+                action="{% url 'ticket_skip' current.pk %}"
+                hx-post="{% url 'ticket_skip' current.pk %}"
+                hx-target="#panel"
+                hx-swap="innerHTML">
+            {% csrf_token %}
+            <button class="btn btn-lg btn-block btn-danger-quiet" type="submit">Skip (no-show)</button>
+          </form>
+        {% else %}
+          <form method="post"
+                action="{% url 'ticket_complete' current.pk %}"
+                hx-post="{% url 'ticket_complete' current.pk %}"
+                hx-target="#panel"
+                hx-swap="innerHTML">
+            {% csrf_token %}
+            <button class="btn btn-primary btn-xl btn-block" type="submit">Complete</button>
+          </form>
+        {% endif %}
+      </div>
+      {% if other_lines %}
+        <form method="post"
+              action="{% url 'ticket_transfer' current.pk %}"
+              hx-post="{% url 'ticket_transfer' current.pk %}"
+              hx-target="#panel"
+              hx-swap="innerHTML"
+              class="transfer">
+          {% csrf_token %}
+          <label for="transfer-to">Send to another service</label>
+          <select id="transfer-to" name="service_line">
+            {% for l in other_lines %}<option value="{{ l.pk }}">{{ l.name }}</option>{% endfor %}
+          </select>
+          <button class="btn" type="submit">Transfer</button>
+        </form>
+      {% endif %}
+    {% else %}
+      <div class="now now-idle">
+        {% if not room.is_open %}
+          <p class="now-label">This room is closed</p>
+          <p class="muted">Open it to start calling patients. Closed rooms are left out of wait estimates.</p>
+        {% elif next_row %}
+          <p class="now-label">Next in line</p>
+          <p class="now-code">{{ next_row.ticket.code }}</p>
+          <p class="chips">
+            <span class="chip chip-{{ next_row.ticket.priority }}">{{ next_row.ticket.priority|capfirst }}</span>
+            {% if next_row.bumped %}<span class="chip chip-bumped">Waited long</span>{% endif %}
+            <span class="muted">waited {{ next_row.waited }} min</span>
+          </p>
+        {% else %}
+          <p class="now-label">Nobody waiting</p>
+          <p class="muted">New arrivals will appear here.</p>
+        {% endif %}
+      </div>
+      <form method="post"
+            action="{% url 'call_next' room.pk %}"
+            hx-post="{% url 'call_next' room.pk %}"
+            hx-target="#panel"
+            hx-swap="innerHTML">
+        {% csrf_token %}
+        <button class="btn btn-primary btn-xl btn-block"
+                type="submit"
+                {% if not room.is_open or not next_row %}disabled{% endif %}>Call next patient</button>
+      </form>
+    {% endif %}
+    <p class="stats-line">
+      Seen in this room today: <strong>{{ done_today }}</strong> ·
+      Typical consultation: <strong>{{ typical_minutes }} min</strong>
+      <span class="muted">
+        ({% if typical_source == "recent" %}median of last {{ samples }}{% elif typical_source == "blended" %}only {{ samples }} recent, blended with default{% else %}default, no data yet{% endif %})
+      </span>
+    </p>
+  </section>
+  <section class="card queue-card" aria-labelledby="waiting-h">
+    <h2 id="waiting-h">
+      Waiting <span class="count">{{ rows|length }}</span>
+    </h2>
+    <div id="queue"
+         hx-get="{% url 'clinician_queue' %}"
+         hx-trigger="every 10s"
+         hx-swap="innerHTML">{% include "clinic/partials/clinician_queue.html" %}</div>
+  </section>
+</div>

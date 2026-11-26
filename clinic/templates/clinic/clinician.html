@@ -1,0 +1,22 @@
+{% extends "clinic/base.html" %}
+{% block title %}Clinician{% endblock %}
+{% block messages %}{% endblock %}
+{% block content %}
+  {% if rooms %}
+    <nav class="rooms" aria-label="Choose your room">
+      {% for r in rooms %}
+        <a class="room-tab"
+           href="?room={{ r.pk }}"
+           {% if room and r.pk == room.pk %}aria-current="page"{% endif %}>
+          <span class="dot {% if r.is_open %}dot-open{% else %}dot-closed{% endif %}"
+                aria-hidden="true"></span>
+          {{ r.name }}
+          <span class="sr-only">({% if r.is_open %}open{% else %}closed{% endif %})</span>
+        </a>
+      {% endfor %}
+    </nav>
+    <div id="panel">{% include "clinic/partials/clinician_panel.html" %}</div>
+  {% else %}
+    <p class="empty">No consultation rooms are set up yet. Add them in the admin site.</p>
+  {% endif %}
+{% endblock %}

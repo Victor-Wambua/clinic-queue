@@ -1,0 +1,44 @@
+{% load static clinic_extras %}
+<!DOCTYPE html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="dark">
+    <meta name="htmx-config"
+          content='{"allowEval": false, "includeIndicatorStyles": false, "historyCacheSize": 0}'>
+    <title>Now serving · {{ clinic_name }}</title>
+    <link rel="icon"
+          href="{% static 'clinic/favicon.svg' %}"
+          type="image/svg+xml">
+    <link rel="stylesheet" href="{% static 'clinic/board.css' %}">
+    <script src="{% static 'clinic/htmx.min.js' %}" defer></script>
+    <script src="{% static 'clinic/app.js' %}" defer></script>
+  </head>
+  <body>
+    <header class="board-head">
+      <div class="board-brand">
+        {% logo 44 %}
+        <div>
+          <p class="board-title">{{ clinic_name }}</p>
+          <p class="board-sub">Please watch for your ticket number</p>
+        </div>
+      </div>
+      <p id="conn-banner"
+         class="board-offline"
+         role="status"
+         hidden>Reconnecting… numbers may be out of date</p>
+    </header>
+    <main id="board"
+          hx-get="{% url 'board_panel' %}"
+          hx-trigger="every 5s"
+          hx-swap="innerHTML"
+          aria-live="polite"
+          aria-atomic="false">
+      {% include "clinic/partials/board_panel.html" %}
+    </main>
+    <footer class="board-foot">
+      <p>Only ticket numbers are shown on this screen. Names are never displayed.</p>
+    </footer>
+  </body>
+</html>

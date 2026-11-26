@@ -1,0 +1,38 @@
+{% extends "clinic/base.html" %}
+{% block title %}Ticket {{ ticket.code }}{% endblock %}
+{% block content %}
+  <section class="slip" aria-labelledby="slip-h">
+    <p class="slip-clinic">{{ clinic_name }}</p>
+    <h1 id="slip-h" class="sr-only">Ticket {{ ticket.code }} issued</h1>
+    <p class="slip-label">Your ticket</p>
+    <p class="slip-code">{{ ticket.code }}</p>
+    <p class="slip-line">{{ ticket.service_line.name }}</p>
+    {% if position %}
+      <dl class="slip-facts">
+        <div>
+          <dt>Place in line</dt>
+          <dd>
+            {{ position }}
+          </dd>
+        </div>
+        <div>
+          <dt>Estimated wait</dt>
+          <dd>
+            {{ estimate }}
+          </dd>
+        </div>
+      </dl>
+    {% else %}
+      <p class="slip-note">This ticket is {{ ticket.get_status_display|lower }}.</p>
+    {% endif %}
+    <p class="slip-note">
+      Watch the screen for <strong>{{ ticket.code }}</strong>. Your name is never shown.
+      {% if sms_sent %}We will text you when you are close to the front.{% endif %}
+    </p>
+    {% if ticket.priority != "routine" %}<p class="chip chip-{{ ticket.priority }}">{{ ticket.priority|capfirst }}</p>{% endif %}
+  </section>
+  <div class="slip-actions">
+    <a class="btn btn-primary btn-lg" href="{% url 'reception' %}">Next patient</a>
+    <button class="btn btn-lg" type="button" data-print>Print slip</button>
+  </div>
+{% endblock %}

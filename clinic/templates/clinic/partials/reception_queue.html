@@ -1,0 +1,121 @@
+{% include "clinic/partials/messages.html" %}
+{% for block in lines %}
+  <section class="card line" aria-labelledby="line-{{ block.line.pk }}">
+    <header class="line-head">
+      <h3 id="line-{{ block.line.pk }}">
+        <span class="prefix">{{ block.line.prefix }}</span> {{ block.line.name }}
+      </h3>
+      <p class="line-meta">
+        <span>{{ block.rows|length }} waiting</span>
+        <span aria-hidden="true">·</span>
+        <span>New arrival: {{ block.estimate }}</span>
+      </p>
+    </header>
+    {% if block.in_room %}
+      <p class="in-room">
+        {% for t in block.in_room %}
+          <span class="chip chip-room"><span class="code">{{ t.code }}</span> {{ t.room.name }}{% if t.status == "called" %} (called){% endif %}</span>
+        {% endfor %}
+      </p>
+    {% endif %}
+    {% if block.rows %}
+      <ol class="tickets">
+        {% for row in block.rows %}
+          <li class="ticket-row prio-{{ row.ticket.priority }}">
+            <span class="pos" aria-label="Position {{ row.position }}">{{ row.position }}</span>
+            <span class="code">{{ row.ticket.code }}</span>
+            <span class="who">
+              <strong>{{ row.ticket.patient_name }}</strong>
+              <span class="muted">
+                waited {{ row.waited }} min{% if row.ticket.is_return %} · return visit{% endif %}{% if row.ticket.is_late %} · late booking{% endif %}
+                · est. {{ row.estimate }}
+              </span>
+            </span>
+            <span class="chips">
+              <span class="chip chip-{{ row.ticket.priority }}">{{ row.ticket.priority|capfirst }}</span>
+              {% if row.bumped %}<span class="chip chip-bumped"
+                                       title="Waited a long time, now treated as urgent">Waited long</span>{% endif %}
+            </span>
+            <span class="row-actions">
+              <form method="post"
+                    action="{% url 'ticket_priority' row.ticket.pk %}"
+                    hx-post="{% url 'ticket_priority' row.ticket.pk %}"
+                    hx-target="#queue"
+                    hx-swap="innerHTML"
+                    class="inline-form">
+                {% csrf_token %}
+                <label class="sr-only"
+                       for="prio-{{ row.ticket.pk }}">Change priority of {{ row.ticket.code }}</label>
+                <select id="prio-{{ row.ticket.pk }}" name="priority" class="select-small">
+                  {% for value, label in priorities %}
+                    <option value="{{ value }}"
+                            {% if value == row.ticket.priority %}selected{% endif %}>{{ label }}</option>
+                  {% endfor %}
+                </select>
+                <button class="btn btn-small" type="submit">Set</button>
+              </form>
+              <form method="post"
+                    action="{% url 'ticket_cancel' row.ticket.pk %}"
+                    hx-post="{% url 'ticket_cancel' row.ticket.pk %}"
+                    hx-target="#queue"
+                    hx-swap="innerHTML"
+                    hx-confirm="Cancel ticket {{ row.ticket.code }}?"
+                    class="inline-form">
+                {% csrf_token %}
+                <button class="btn btn-small btn-danger-quiet" type="submit">Cancel</button>
+              </form>
+            </span>
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="empty">Nobody waiting for {{ block.line.name|lower }}.</p>
+    {% endif %}
+    {% if block.skipped %}
+      <div class="skipped">
+        <h4>Called but did not come</h4>
+        <ul class="plain-list">
+          {% for s in block.skipped %}
+            <li class="skipped-row">
+              <span class="code">{{ s.ticket.code }}</span>
+              <span class="who">{{ s.ticket.patient_name }} <span class="muted">· {{ s.grace_min }} min left to rejoin</span></span>
+              <form method="post"
+                    action="{% url 'ticket_rejoin' s.ticket.pk %}"
+                    hx-post="{% url 'ticket_rejoin' s.ticket.pk %}"
+                    hx-target="#queue"
+                    hx-swap="innerHTML"
+                    class="inline-form">
+                {% csrf_token %}
+                <button class="btn btn-small" type="submit">Back in queue</button>
+              </form>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+  </section>
+{% empty %}
+  <p class="empty">No service lines are set up yet. Add them in the admin site.</p>
+{% endfor %}
+{% if expected %}
+  <section class="card expected" aria-labelledby="expected-h">
+    <h3 id="expected-h">Booked, arriving soon <span class="count">{{ expected|length }}</span></h3>
+    <ul class="plain-list">
+      {% for e in expected %}
+        <li class="expected-row">
+          <span class="time">{{ e.start|time:"H:i" }}</span>
+          <span class="who"><strong>{{ e.appt.patient_name }}</strong> <span class="muted">{{ e.appt.slot.service_line.name }}</span></span>
+          {% if e.late %}<span class="chip chip-urgent">Late</span>{% endif %}
+          <form method="post"
+                action="{% url 'appointment_arrived' e.appt.pk %}"
+                class="inline-form">
+            {% csrf_token %}
+            <button class="btn btn-small" type="submit">Arrived</button>
+          </form>
+        </li>
+      {% endfor %}
+    </ul>
+    {% if expected_later %}<p class="muted">{{ expected_later }} more booked later today.</p>{% endif %}
+  </section>
+{% endif %}
+<p class="updated">Updated {{ now|time:"H:i:s" }}</p>
