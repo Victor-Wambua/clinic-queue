@@ -1,0 +1,37 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - name: Install Python and dependencies
+        run: |
+          uv python install 3.12
+          uv sync --frozen --extra prod
+      - name: Lint (ruff)
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Lint templates (djlint)
+        run: uv run djlint clinic/templates --check
+      - name: Django system checks
+        run: uv run python manage.py check
+      - name: Production settings deploy check
+        env:
+          SECRET_KEY: ci-only-not-a-real-secret-key-0123456789-abcdefghijklmnop
+          ALLOWED_HOSTS: example.test
+          DJANGO_SETTINGS_MODULE: config.settings.prod
+        run: uv run python manage.py check --deploy --fail-level WARNING
+      - name: Migrations are up to date
+        run: uv run python manage.py makemigrations --check --dry-run
+      - name: Tests
+        run: uv run pytest --cov=clinic --cov-report=term-missing
