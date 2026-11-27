@@ -1,0 +1,22 @@
+{
+  "name": "clinic-queue-demo",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Static browser demo of ClinicQueue: the repository's queue rules running under self-hosted Pyodide.",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.mjs",
+    "serve": "node serve.mjs",
+    "test:engine": "python3 tests/test_engine_parity.py",
+    "test:e2e": "node --test tests/e2e.test.mjs",
+    "test": "npm run test:engine && npm run test:e2e"
+  },
+  "dependencies": {
+    "pyodide": "314.0.8"
+  },
+  "devDependencies": {
+    "axe-core": "4.10.2",
+    "playwright": "1.65.1"
+  }
+}

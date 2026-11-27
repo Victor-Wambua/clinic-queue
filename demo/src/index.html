@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <meta http-equiv="Content-Security-Policy"
+          content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+    <title>Reception · ClinicQueue demo</title>
+    <meta name="description"
+          content="ClinicQueue running in your browser: reception, clinician console and public display board on invented data, using the project's own queue rules under Python in WebAssembly.">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="styles.css">
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to the demo</a>
+
+    <div class="banner" role="note">
+      <p>
+        <strong>Static demo.</strong> Runs in your browser on invented data; nothing is sent anywhere.
+        The real project is a Django web app with a database:
+        <a href="https://github.com/Victor-Wambua/clinic-queue">repository</a> and
+        <a href="https://github.com/Victor-Wambua/clinic-queue#readme">README</a>.
+      </p>
+    </div>
+
+    <header class="masthead">
+      <div class="shell masthead-grid">
+        <div>
+          <p class="brand">
+            <img src="favicon.svg" width="28" height="28" alt="">
+            <span>ClinicQueue</span>
+          </p>
+          <h1>A clinic queue you can run in your browser</h1>
+          <p class="lede">
+            Check patients in at reception, call them from the clinician console and watch the
+            public board. The board shows ticket numbers, never names.
+          </p>
+        </div>
+        <nav class="masthead-links" aria-label="Page">
+          <a href="#try">Try this</a>
+          <a href="#how">How this demo works</a>
+        </nav>
+      </div>
+    </header>
+
+    <section class="controls" aria-labelledby="clock-h">
+      <div class="shell controls-grid">
+        <div class="clock">
+          <h2 id="clock-h" class="label">Clinic clock</h2>
+          <p class="clock-value" id="clock" aria-live="off">--:--</p>
+        </div>
+        <div class="control-group" role="group" aria-label="Move the clock forward">
+          <button type="button" class="btn" data-advance="1" disabled>+1 min</button>
+          <button type="button" class="btn" data-advance="5" disabled>+5 min</button>
+          <button type="button" class="btn" data-advance="15" disabled>+15 min</button>
+          <button type="button" class="btn" data-advance="30" disabled>+30 min</button>
+        </div>
+        <div class="control-group">
+          <button type="button" class="btn" id="walkins" disabled>Add 5 walk-ins</button>
+          <button type="button" class="btn btn-quiet" id="reset" disabled>Reset demo</button>
+        </div>
+        <p class="controls-note">
+          Time moves only when you press a button. Everything is kept in this browser only.
+        </p>
+      </div>
+    </section>
+
+    <div class="shell">
+      <div class="viewbar" role="group" aria-label="Choose a view">
+        <button type="button" class="view-btn" data-view="reception" aria-pressed="true">Reception</button>
+        <button type="button" class="view-btn" data-view="clinician" aria-pressed="false">Clinician</button>
+        <button type="button" class="view-btn" data-view="board" aria-pressed="false">Display board</button>
+        <button type="button" class="view-btn view-all" data-view="all" aria-pressed="false">All three</button>
+      </div>
+
+      <p class="sr-only" id="announce" role="status"></p>
+
+      <main id="main" class="views" data-mode="reception" tabindex="-1">
+        <p class="loading" id="loading" role="status">
+          Starting the Python runtime. It is about 13 MB the first time and is cached for later visits.
+        </p>
+        <p class="loading error" id="load-error" role="alert" hidden></p>
+
+        <!-- Reception -->
+        <section class="view" id="view-reception" aria-labelledby="reception-h" hidden>
+          <h2 id="reception-h" class="view-title">Reception</h2>
+          <div class="reception-grid">
+            <div class="stack">
+              <form id="checkin" class="panel" novalidate>
+                <h3>Check in a patient</h3>
+                <fieldset>
+                  <legend>Service</legend>
+                  <div class="choice-row" id="service-choices"></div>
+                  <p class="field-error" id="line-error" hidden></p>
+                </fieldset>
+                <fieldset>
+                  <legend>Priority</legend>
+                  <div class="choice-row" id="priority-choices"></div>
+                </fieldset>
+                <div class="field">
+                  <label for="ci-name">Patient name</label>
+                  <input id="ci-name" name="name" type="text" autocomplete="off" maxlength="120"
+                         aria-describedby="ci-name-error">
+                  <p class="field-error" id="ci-name-error" hidden></p>
+                </div>
+                <div class="field">
+                  <label for="ci-phone">Phone <span class="optional">optional, for text updates</span></label>
+                  <input id="ci-phone" name="phone" type="tel" inputmode="tel" autocomplete="off"
+                         placeholder="0700 000 000" aria-describedby="ci-phone-error">
+                  <p class="field-error" id="ci-phone-error" hidden></p>
+                </div>
+                <label class="check"><input type="checkbox" name="is_return"> Return visit</label>
+                <button type="submit" class="btn btn-primary btn-block" disabled>Issue ticket</button>
+                <p class="form-status" id="checkin-status"></p>
+              </form>
+
+              <section class="panel" aria-labelledby="appts-h">
+                <h3 id="appts-h">Appointments today</h3>
+                <div id="expected"></div>
+                <form id="booking" novalidate>
+                  <h4>Book a slot later today</h4>
+                  <div class="field">
+                    <label for="bk-line">Service</label>
+                    <select id="bk-line" name="line"></select>
+                  </div>
+                  <div class="field">
+                    <label for="bk-slot">Time</label>
+                    <select id="bk-slot" name="slot" aria-describedby="bk-slot-error"></select>
+                    <p class="field-error" id="bk-slot-error" hidden></p>
+                  </div>
+                  <div class="field">
+                    <label for="bk-name">Patient name</label>
+                    <input id="bk-name" name="name" type="text" autocomplete="off" maxlength="120"
+                           aria-describedby="bk-name-error">
+                    <p class="field-error" id="bk-name-error" hidden></p>
+                  </div>
+                  <div class="field">
+                    <label for="bk-phone">Phone <span class="optional">optional</span></label>
+                    <input id="bk-phone" name="phone" type="tel" inputmode="tel" autocomplete="off"
+                           aria-describedby="bk-phone-error">
+                    <p class="field-error" id="bk-phone-error" hidden></p>
+                  </div>
+                  <button type="submit" class="btn btn-block" disabled>Book</button>
+                  <p class="form-status" id="booking-status"></p>
+                </form>
+              </section>
+            </div>
+
+            <div class="stack">
+              <section aria-labelledby="queue-h">
+                <div class="section-head">
+                  <h3 id="queue-h">Waiting now</h3>
+                  <p class="muted" id="reception-note"></p>
+                </div>
+                <div id="reception-queue"></div>
+              </section>
+              <details class="panel outbox">
+                <summary>Text messages the system would send <span id="outbox-count"></span></summary>
+                <p class="muted">
+                  Simulated: no message leaves this page. Phone numbers are masked and the text
+                  carries the ticket number, never the name.
+                </p>
+                <ul id="outbox" class="plain-list"></ul>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        <!-- Clinician -->
+        <section class="view" id="view-clinician" aria-labelledby="clinician-h" hidden>
+          <h2 id="clinician-h" class="view-title">Clinician console</h2>
+          <fieldset class="room-picker">
+            <legend>Room</legend>
+            <div class="room-choices" id="room-choices"></div>
+          </fieldset>
+          <div class="clinician-grid">
+            <div class="stack">
+              <section class="panel" id="current" aria-labelledby="current-h"></section>
+              <section aria-labelledby="skipped-h" id="skipped-wrap">
+                <h3 id="skipped-h">Skipped, within the grace period</h3>
+                <div id="skipped"></div>
+              </section>
+            </div>
+            <div class="stack">
+              <section aria-labelledby="next-h">
+                <div class="section-head">
+                  <h3 id="next-h">Next in line</h3>
+                  <p class="muted" id="next-note"></p>
+                </div>
+                <div id="next-list"></div>
+              </section>
+              <details class="panel audit">
+                <summary>Audit trail <span id="audit-count"></span></summary>
+                <p class="muted">Every change is recorded: what happened to which ticket, and when.</p>
+                <table>
+                  <caption class="sr-only">Latest changes, newest first</caption>
+                  <thead><tr><th scope="col">Time</th><th scope="col">Ticket</th><th scope="col">What</th></tr></thead>
+                  <tbody id="audit"></tbody>
+                </table>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        <!-- Display board -->
+        <section class="view" id="view-board" aria-labelledby="board-h" hidden>
+          <div class="section-head">
+            <h2 id="board-h" class="view-title">Public display board</h2>
+            <button type="button" class="btn btn-quiet" id="fullscreen">Full screen</button>
+          </div>
+          <div class="board" id="board" aria-label="Waiting room display"></div>
+        </section>
+      </main>
+
+      <section class="prose" id="try" aria-labelledby="try-h">
+        <h2 id="try-h">Try this</h2>
+        <ol class="steps">
+          <li>
+            <strong>Jump the queue properly.</strong> In Reception choose General, Emergency,
+            type a name and press Issue ticket. It takes first place in the General list. On the
+            board only the new ticket number appears.
+          </li>
+          <li>
+            <strong>Call the next patient.</strong> In Clinician pick Room 1, press Complete for the
+            current patient, then Call next. The emergency is called first, and the board lights
+            Room 1 with the ticket number.
+          </li>
+          <li>
+            <strong>Make a routine patient wait.</strong> Press +15 min a few times. A routine
+            patient who has waited 45 minutes is treated as urgent and marked Waited long. The
+            oldest one already is: look at the top of the General list.
+          </li>
+          <li>
+            <strong>Watch an estimate move.</strong> Complete Room 2's patient, then press Close
+            room. The General wait estimate on the board rises because one fewer room is serving.
+            The typical consultation time moves slowly on purpose: it is a median.
+          </li>
+          <li>
+            <strong>Skip and rejoin.</strong> Call a patient, press Skip, then Rejoin within 10
+            minutes. Move the clock past 10 minutes first and the patient becomes a no-show.
+          </li>
+          <li>
+            <strong>Appointments.</strong> Check in the 10:30 booking: it keeps its slot time in
+            line. The 10:00 booking is late, so it joins like a walk-in. Move the clock to 11:00
+            and an unarrived booking becomes a no-show.
+          </li>
+        </ol>
+      </section>
+
+      <section class="prose" id="how" aria-labelledby="how-h">
+        <h2 id="how-h">How this demo works</h2>
+        <p>
+          <strong>Approach: the project's own rules, running in the browser.</strong> The queue rules
+          are the repository's own files, <code>clinic/domain.py</code> (the table of legal ticket
+          moves, priority order and the 45-minute rule) and <code>clinic/services/estimator.py</code>
+          (rolling median, rooms model, rounding), copied unmodified at build time and run by Python
+          (Pyodide, WebAssembly) served from this site. No server is involved.
+        </p>
+        <h3>What is real</h3>
+        <ul>
+          <li>Ticket moves, priority ordering, the anti-starvation rule, skip and grace period, wait estimates and their wording, ticket numbers and the text of the messages.</li>
+          <li>The board is built only from ticket numbers, counts and estimates. No name reaches it.</li>
+        </ul>
+        <h3>What is simulated or re-written</h3>
+        <ul>
+          <li>There is no Django, database, login, roles or HTMX polling. In Django, <code>clinic/services/tickets.py</code> and <code>appointments.py</code> drive the rules through the ORM. Here a small in-memory engine (<code>demo/py/clinicdemo/engine.py</code>) does the same steps on plain objects.</li>
+          <li>To keep the two from drifting, <code>demo/tests/scenarios.json</code> holds 7 scenarios whose results were recorded from the real Django services. A Django test and an engine test both replay them.</li>
+          <li>The clock is simulated and moves only when you press a button. Text messages are shown, not sent. People, phone numbers and the morning's history are invented.</li>
+          <li>Estimates do not drift by themselves as time passes. They depend on who is waiting, how many rooms are open and busy, and how long recent consultations took.</li>
+        </ul>
+        <h3>Not shown</h3>
+        <p>
+          The admin dashboard, CSV export, staff logins and roles, and the Africa's Talking SMS adapter
+          (never run against the live service). Elderly or pregnant patients are not priority levels in
+          the project: it has Routine, Urgent and Emergency, a return-visit flag, and a Maternal
+          service line.
+        </p>
+        <h3>Your data</h3>
+        <p>
+          The state is saved in this browser (local storage) so a reload keeps your place. Reset demo
+          restores the starting morning. After one visit the page works offline.
+        </p>
+        <h3>Run the real thing</h3>
+        <pre><code>git clone https://github.com/Victor-Wambua/clinic-queue.git
+cd clinic-queue
+uv sync
+uv run python manage.py migrate
+uv run python manage.py seed_demo
+uv run python manage.py runserver</code></pre>
+        <p>
+          Then open <code>http://127.0.0.1:8000/board/</code> for the board, or
+          <code>/login/</code> with the seeded demo accounts described in the README.
+        </p>
+      </section>
+    </div>
+
+    <footer class="site-foot">
+      <div class="shell">
+        <p>
+          Built by Victor Wambua. MIT licence.
+          <a href="NOTICES.txt">Third-party notices</a>
+          <span aria-hidden="true">·</span>
+          <a href="https://github.com/Victor-Wambua/clinic-queue">Source</a>
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>

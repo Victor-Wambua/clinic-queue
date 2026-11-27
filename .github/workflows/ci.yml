@@ -35,3 +35,32 @@ jobs:
         run: uv run python manage.py makemigrations --check --dry-run
       - name: Tests
         run: uv run pytest --cov=clinic --cov-report=term-missing
+
+  demo:
+    name: Browser demo (build, engine parity, Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: demo/package-lock.json
+      - name: Install demo dependencies
+        working-directory: demo
+        run: npm ci
+      - name: Build the demo
+        working-directory: demo
+        run: npm run build
+      - name: Engine parity (standard library only, no Django)
+        working-directory: demo
+        run: npm run test:engine
+      - name: Install Chromium
+        working-directory: demo
+        run: npx playwright install --with-deps chromium
+      - name: Browser tests (key flows, privacy, offline, accessibility)
+        working-directory: demo
+        run: npm run test:e2e

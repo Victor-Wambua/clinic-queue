@@ -1,5 +1,7 @@
 # ClinicQueue
 
+**Live demo: <https://victor-wambua.github.io/clinic-queue/>** (static, runs in your browser on invented data)
+
 **Queue and appointment management for small clinics and dispensaries.** Patients get a ticket, a public screen shows ticket numbers (never names), and clinicians call the next patient with urgent cases and long waiters handled by written rules.
 
 [![CI](https://github.com/Victor-Wambua/clinic-queue/actions/workflows/ci.yml/badge.svg)](https://github.com/Victor-Wambua/clinic-queue/actions/workflows/ci.yml)
@@ -11,6 +13,18 @@
 > **Status:** portfolio build. Runs locally with synthetic sample data. Not deployed anywhere, not used by any clinic. The SMS adapter for Africa's Talking has never been run against the live API.
 
 ![The waiting-room display board, dark, with one room calling a patient](docs/screenshots/display-board.png)
+
+## Live demo
+
+<https://victor-wambua.github.io/clinic-queue/> shows reception, the clinician console and the public display board side by side, with a simulated clock you advance by hand. It is static: no server and no database.
+
+- **Approach.** The repository's own `clinic/domain.py` (legal moves, priority order, anti-starvation) and `clinic/services/estimator.py` (rolling median, rooms model) are copied unmodified at build time and run by Python (Pyodide, served from the same site). A small in-memory engine in `demo/py/clinicdemo/` replaces the Django ORM services.
+- **Kept honest.** `demo/tests/scenarios.json` holds 7 scenarios whose results were recorded from the real Django services. `tests/test_demo_parity.py` replays them on Django; `demo/tests/test_engine_parity.py` replays them on the demo engine. Both run in CI.
+- **Simulated.** Clock, text messages (shown, not sent), people and history. No login, roles, dashboard or HTMX polling.
+- **Offline and private.** After one visit it works offline; state stays in your browser; no third-party requests.
+- Build and test locally: `cd demo && npm ci && npm run build && npm run serve`, then `npm test` (Playwright needs `npx playwright install chromium`).
+
+![The demo: reception, clinician console and display board side by side](docs/screenshots/demo-all-three.png)
 
 ## The problem
 
@@ -164,7 +178,8 @@ clinic/views/        reception, clinician, board, dashboard
 clinic/templates/    server-rendered pages and HTMX partials
 clinic/static/       app.css, board.css, vendored htmx
 clinic/demo/         discrete-event day simulator used by seed_demo and simulate
-tests/               pytest + pytest-django
+tests/               pytest + pytest-django (test_demo_parity.py replays the demo scenarios)
+demo/                static browser demo: page, in-memory engine, Playwright tests
 docs/                CASE-STUDY.md and screenshots
 ```
 
